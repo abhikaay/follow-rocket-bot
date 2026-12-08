@@ -10,7 +10,7 @@ import threading
 import urllib.request
 from datetime import datetime
 
-import gradio as gr
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.constants import ParseMode, ChatAction
 from telegram.ext import (
@@ -206,33 +206,19 @@ def start_bot_thread():
 start_bot_thread()
 
 
-async def test_ui_bypass(url: str):
-    if not url or not url.strip():
-        return "Please enter a valid URL."
-    res = await solve_shortlink_with_browser(url.strip(), log_cb=add_log)
-    if res.get("status") == "success":
-        return f"✅ Success ({res['elapsed_time']}s):\n{res['destination_url']}"
-    return f"❌ Failed ({res.get('elapsed_time', 0)}s): {res.get('reason')}"
+class HealthHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.end_headers()
+        logs = "\n".join(LOG_BUFFER[-20:])
+        self.wfile.write(f"Follow Rocket Bot is Running!\n\n{logs}".encode("utf-8"))
 
-
-def get_logs():
-    return "\n".join(LOG_BUFFER) or "Waiting for logs..."
-
-
-with gr.Blocks(title="Follow Rocket Cloud Bypasser") as demo:
-    gr.Markdown("# 🚀 Follow Rocket Cloud Captcha & Shortlink Bypasser")
-    gr.Markdown("Status: **Telegram Bot Running on Render** (`@followrocketbot`)")
-    with gr.Row():
-        url_in = gr.Textbox(label="Test Shortlink URL", placeholder="https://gplinks.co/...")
-        btn = gr.Button("Bypass Link", variant="primary")
-    out = gr.Textbox(label="Result", lines=3)
-    btn.click(test_ui_bypass, inputs=url_in, outputs=out)
-
-    logs_box = gr.Textbox(label="Live Bot Logs", value=get_logs, lines=12)
-    refresh_btn = gr.Button("Refresh Logs")
-    refresh_btn.click(get_logs, outputs=logs_box)
+    def log_message(self, format, *args):
+        pass
 
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
-    demo.launch(server_name="0.0.0.0", server_port=port)
+    add_log(f"Starting HTTP health server on 0.0.0.0:{port}")
+    ThreadingHTTPServer(("0.0.0.0", port), HealthHandler).serve_forever()
