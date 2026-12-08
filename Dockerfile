@@ -10,6 +10,7 @@ RUN apt-get update && \
 # Clone and build B00H0O/cloudflare-solver
 RUN git clone --depth 1 https://github.com/B00H0O/cloudflare-solver.git /opt/cloudflare-solver && \
     cd /opt/cloudflare-solver && \
+    rm -f Cargo.lock && \
     cargo build --release
 
 # Install Python dependencies
