@@ -174,16 +174,29 @@ async def solve_shortlink_with_browser(target_url: str, progress_cb=None, log_cb
                 pass
 
     async with async_playwright() as p:
-        browser = await p.chromium.launch(
-            headless=True,
-            args=[
+        import os
+        proxy_url = os.environ.get("PROXY_URL", "").strip()
+        launch_kwargs = {
+            "headless": True,
+            "args": [
                 "--no-sandbox",
                 "--disable-setuid-sandbox",
                 "--disable-dev-shm-usage",
                 "--disable-blink-features=AutomationControlled",
                 "--disable-gpu",
             ],
-        )
+        }
+        if proxy_url:
+            parsed_p = urllib.parse.urlparse(proxy_url)
+            proxy_cfg = {"server": f"{parsed_p.scheme}://{parsed_p.hostname}:{parsed_p.port}"}
+            if parsed_p.username:
+                proxy_cfg["username"] = urllib.parse.unquote(parsed_p.username)
+            if parsed_p.password:
+                proxy_cfg["password"] = urllib.parse.unquote(parsed_p.password)
+            launch_kwargs["proxy"] = proxy_cfg
+            log(f"Using PROXY_URL: {proxy_cfg['server']}")
+
+        browser = await p.chromium.launch(**launch_kwargs)
 
         context = await browser.new_context(
             user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
